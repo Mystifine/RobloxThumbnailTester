@@ -14,6 +14,7 @@ It runs on your own computer and opens in your browser.
 - Creates one Plays campaign per thumbnail: all players, paid with ad credit, auto-reload off, starting at the next half hour
 - Shows each thumbnail's CTR with its likely range, so you can tell a real winner from a lucky start
 - Shows the strongest thumbnail so far in campaigns that have several
+- Exports every thumbnail with its numbers as one zip, ready to share or hand to an AI
 - Lists every campaign for your game, including ones made in Ads Manager, and turns them on or off
 
 ## Install
@@ -56,6 +57,18 @@ On Mac and Linux, the data folder is `~/.thumbnail-tester`.
 4. Turn off the losers.
 
 **Campaigns keep spending until you turn them off or your credit runs out. Closing the app doesn't stop them.**
+
+## Export
+**Export** on the Results page saves a zip to your Downloads folder:
+
+| Inside | What it has |
+|---|---|
+| `README.txt` | What every column means and how to read the numbers |
+| `thumbnails.csv` | One row per thumbnail, added up across campaigns |
+| `campaigns.csv` | One row per thumbnail in each campaign |
+| `thumbnails/` | The images, named to match |
+
+It never includes your API key.
 
 ## Your API key
 The key is stored in plain text in `.thumbnail-tester/.env` in your home folder, outside this project, and is only sent to Roblox. Anyone who can read your files could use it, so don't share that folder. If a key leaks, delete it in Creator Hub.

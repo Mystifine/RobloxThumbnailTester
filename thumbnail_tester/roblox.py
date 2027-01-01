@@ -5,6 +5,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 API = "https://apis.roblox.com"
 USERS = "https://users.roblox.com"
@@ -90,11 +91,30 @@ def _from_roblox_cdn(url):
     return u.scheme == "https" and (u.hostname or "").endswith(".rbxcdn.com")
 
 
-def preview_urls(asset_ids):
+def preview_urls(asset_ids, size="384x216"):
     """{asset id: picture address} from Roblox's public preview service. No API key involved."""
-    d = request(f"{THUMBS}/v1/assets?assetIds={','.join(asset_ids)}&size=384x216&format=Png&isCircular=false")
+    d = request(f"{THUMBS}/v1/assets?assetIds={','.join(asset_ids)}&size={size}&format=Png&isCircular=false")
     return {str(x["targetId"]): x["imageUrl"] for x in d.get("data") or []
             if x.get("state") == "Completed" and _from_roblox_cdn(x.get("imageUrl") or "")}
+
+
+def save_previews(ids, folder, size="384x216"):
+    """Downloads pictures we don't have yet. Returns the ids that are on disk."""
+    missing = [i for i in ids if not (folder / i).exists()]
+
+    def fetch(item):
+        try:
+            (folder / item[0]).write_bytes(download_picture(item[1]))
+        except (OSError, AppError):
+            pass  # a missing picture is never worth stopping for
+
+    for n in range(0, len(missing), 50):
+        try:
+            with ThreadPoolExecutor(6) as pool:
+                list(pool.map(fetch, preview_urls(missing[n:n + 50], size).items()))
+        except AppError:
+            pass
+    return [i for i in ids if (folder / i).exists()]
 
 
 def download_picture(url, limit=5_000_000):

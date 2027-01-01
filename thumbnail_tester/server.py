@@ -9,12 +9,11 @@ import sys
 import threading
 import urllib.request
 import webbrowser
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, campaigns, roblox
+from . import __version__, campaigns, export, roblox
 from .roblox import AppError
 from .store import Store
 
@@ -158,22 +157,7 @@ class App:
     def previews(self, d):
         """Fetches pictures from Roblox once, then keeps them on this computer."""
         ids = [i for i in map(str, (d.get("ids") or [])[:60]) if re.fullmatch(r"\d{1,20}", i)]
-        folder = self.store.previews
-        missing = [i for i in ids if not (folder / i).exists()]
-
-        def fetch(item):
-            try:
-                (folder / item[0]).write_bytes(roblox.download_picture(item[1]))
-            except (AppError, OSError):
-                pass  # the page shows a placeholder
-
-        if missing:
-            try:
-                with ThreadPoolExecutor(6) as pool:
-                    list(pool.map(fetch, roblox.preview_urls(missing).items()))
-            except AppError:
-                pass
-        return {"ready": [i for i in ids if (folder / i).exists()]}
+        return {"ready": roblox.save_previews(ids, self.store.previews)}
 
 
 def handler(app):
@@ -192,14 +176,14 @@ def handler(app):
         def log_message(self, *a):
             pass
 
-        def reply(self, code, body, ctype="application/json"):
+        def reply(self, code, body, ctype="application/json", extra=()):
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
             self.send_response(code)
             for k, v in (("Content-Type", ctype), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
                          ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
                          ("Referrer-Policy", "no-referrer"),
                          ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self'; "
-                          "script-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")):
+                          "script-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"), *extra):
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(data)
@@ -250,6 +234,9 @@ def handler(app):
             try:
                 if name == "image":
                     return self.reply(200, app.add_image(raw))
+                if name == "export":
+                    data, info = export.build(app.store, app.stats, json.loads(raw or b"{}").get("universe"))
+                    return self.reply(200, data, "application/zip", [("X-Export", json.dumps(info))])
                 if name not in routes:
                     return self.reply(404, {"error": "Not found"})
                 self.reply(200, routes[name](json.loads(raw or b"{}")))

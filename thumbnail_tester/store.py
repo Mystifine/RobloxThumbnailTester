@@ -15,7 +15,7 @@ class Store:
         self.images = self.dir / "images"
         self.previews = self.dir / "previews"
         self.images.mkdir(parents=True, exist_ok=True)
-        self.previews.mkdir(exist_ok=True)
+        (self.previews / "large").mkdir(parents=True, exist_ok=True)
         self.env = self.dir / ".env"
 
     def _read(self, name, default):
@@ -54,6 +54,11 @@ class Store:
 
     def delete_key(self):
         self.env.unlink(missing_ok=True)
+
+    def original(self, asset):
+        """The full-size file, if this image was uploaded through the app."""
+        sha = next((k for k, v in self.state()["assets"].items() if str(v) == str(asset)), None)
+        return self.image(sha) if sha else None
 
     def image(self, sha):
         return next(iter(self.images.glob(sha + ".*")), None)

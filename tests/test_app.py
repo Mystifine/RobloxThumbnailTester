@@ -1,5 +1,7 @@
+import csv
 import http.client
 import importlib.util
+import io
 import json
 import os
 import stat
@@ -7,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from unittest import mock
 
 from tests.fake_roblox import FakeRoblox
@@ -231,6 +234,43 @@ class AppTest(unittest.TestCase):
         for url, ok in (("https://tr.rbxcdn.com/a", True), ("http://tr.rbxcdn.com/a", False),
                         ("https://rbxcdn.com.evil.example/a", False), ("https://127.0.0.1/a", False)):
             self.assertEqual(fresh._from_roblox_cdn(url), ok)
+
+    def test_export(self):
+        self.ready()
+        self.launch(self.order("KSS-1"))  # asset 901, original image, alone in c0
+        for c in self.fake.campaigns:
+            c["schedule"]["startTime"] = "2026-01-01T00:00:00Z"
+        self.fake.campaigns += [
+            {"id": "c5", "name": 'Shared, "two"', "targetUniverseId": "123", "status": "PAUSED", "creativeAssetIds": ["901", "77", "666"],
+             "budget": {"type": "DAILY", "amountMicros": "5000000"}, "schedule": {"startTime": "2026-02-01T00:00:00Z"}},
+            {"id": "c7", "name": "Other game", "targetUniverseId": "999", "status": "ACTIVE", "creativeAssetIds": ["5"],
+             "schedule": {"startTime": "2026-01-01T00:00:00Z"}}]
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.server_port)
+        conn.request("POST", "/api/export", '{"universe": "123"}', {"X-Token": self.app.token})
+        res = conn.getresponse()
+        info, body = json.loads(res.headers["X-Export"]), res.read()
+        conn.close()
+        self.assertEqual((info["thumbnails"], info["campaigns"], info["missing"]), (3, 2, 1))
+        self.assertRegex(info["file"], r"^KickToStealAStriker_[0-9-]+[.]zip$")
+        z = zipfile.ZipFile(io.BytesIO(body))
+        self.assertNotIn(b"good-key", b"".join(z.read(n) for n in z.namelist()))
+        table = lambda n: list(csv.DictReader(io.StringIO(z.read(n).decode("utf-8-sig"))))
+        thumbs, camps = {t["asset_id"]: t for t in table("thumbnails.csv")}, table("campaigns.csv")
+        self.assertEqual(len(camps), 4)
+        one = thumbs["901"]
+        self.assertEqual(int(one["impressions"]), sum(int(c["impressions"]) for c in camps if c["asset_id"] == "901"))
+        self.assertEqual((one["thumbnail"], one["image_quality"], one["campaigns_alone"], one["campaigns_shared"]),
+                         ("KSS-1", "original", "1", "1"))
+        self.assertEqual([t["vs_best"] for t in table("thumbnails.csv")], ["best", "too close to call", "clearly lower"])
+        readme = z.read("README.txt").decode("utf-8-sig")
+        for column in {**one, **camps[0]}:
+            self.assertRegex(readme, rf"(?m)^{column} ", f"{column} isn't explained in the README")
+        self.assertEqual(z.read(one["image_file"]), PNG + b"KSS-1")
+        self.assertEqual((thumbs["77"]["thumbnail"], thumbs["77"]["image_quality"]), ("KSS-054_geode", "preview"))
+        self.assertEqual(thumbs["666"]["image_file"], "")
+        self.assertIn("1 image(s) could not", z.read("README.txt").decode("utf-8-sig"))
+        self.fake.campaigns.clear()
+        self.assertIn("nothing to export", self.post("export", {"universe": "123"})[1]["error"])
 
     def test_zero_clicks_still_has_a_range(self):
         low, high = campaigns.ctr_range(0, 117)

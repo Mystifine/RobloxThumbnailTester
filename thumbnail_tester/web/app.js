@@ -121,6 +121,17 @@ let typing; $('lfind').oninput = () => { drawLib(); clearTimeout(typing); typing
 $('lno').onclick = () => $('lib').close();
 $('lyes').onclick = () => { for (const x of lib) if (x.on && !thumbs.some(t => t.asset === x.asset)) thumbs.push({id: ++seq, asset: x.asset, name: x.name, src: previewOf(x.asset)}); $('lib').close(); drawThumbs(); };
 
+// Export: one zip with every thumbnail and its numbers
+$('export').onclick = e => run(e.target, async () => {
+  if (!universe()) throw Error('Add a game in Setup first.');
+  say('Building the export. This can take a minute.');
+  let r; try { r = await fetch('/api/export', {method: 'POST', headers: {'X-Token': token}, body: JSON.stringify({universe: universe()})}); } catch { throw Error('The app has closed. Start it again, then reload this page.'); }
+  if (!r.ok) throw Error((await r.json()).error);
+  const info = JSON.parse(r.headers.get('X-Export')), url = URL.createObjectURL(await r.blob());
+  el('a', {href: url, download: info.file}).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  say(`${info.file} is in your Downloads folder, with ${plural(info.thumbnails, 'thumbnail')} from ${plural(info.campaigns, 'campaign')}.${info.missing ? ` ${plural(info.missing, 'picture')} could not be downloaded from Roblox, but the numbers are there.` : ''}`);
+});
+
 // Results
 let shown = [];
 const svg = (tag, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); return e; };

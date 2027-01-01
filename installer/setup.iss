@@ -1,6 +1,6 @@
 ; Inno Setup script. Installs for the current user only, so no admin rights are needed.
 #ifndef AppVersion
-  #define AppVersion "0.5.0"
+  #define AppVersion "0.6.0"
 #endif
 [Setup]
 AppId={{7C0B6E0E-5B0B-4C0F-9A57-2D1B9E6F4A31}

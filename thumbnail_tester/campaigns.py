@@ -214,13 +214,36 @@ class Stats:
                     target[owner[ad]] = target.get(owner[ad], 0) + n
         return {i: (imp[i], clicks.get(i, 0), spend.get(i, 0)) for i in imp}
 
-    def find_ads(self, api, ids):
+    def find_ads(self, api, ids, counts=None):
         """Fills self.ads with {campaign id: {ad id: image asset id}}. A campaign's ads rarely change, so ask once."""
+        for cid, count in (counts or {}).items():
+            if len(self.ads.get(cid, {})) < count:
+                self.ads.pop(cid, None)  # thumbnails were added since we last looked
         missing = [i for i in ids if i not in self.ads]
         with ThreadPoolExecutor(4) as pool:
             for cid, ads in zip(missing, pool.map(lambda i: {a["id"]: str(a.get("creativeAssetId") or "") for a in
                                                             api.pages(f"{ADS}/campaigns/{i}/ads", "ads")}, missing)):
                 self.ads[cid] = ads
+
+    def find_names(self, api):
+        if time.monotonic() - self.names["at"] > 600 or not self.names["at"]:
+            self.names = {"at": time.monotonic(),
+                          "data": {str(x["assetId"]): x.get("assetName") for x in api.library()}}
+        return self.names["data"]
+
+    def every_ad(self, api, universe, found):
+        """Lifetime numbers for each thumbnail in each campaign: [(campaign, asset, impressions, clicks, spend)]."""
+        with self.lock:
+            started = [c for c in found if began(c) < iso(now())]
+            counts = {c["id"]: len(c.get("creativeAssetIds") or []) for c in started}
+            self.find_ads(api, counts, counts)
+            ads, totals = [a for cid in counts for a in self.ads[cid]], [{} for _ in METRICS]
+            if ads:
+                start = max(iso(now() - PERIODS["all"]), min(map(began, started)))
+                for i in range(0, len(ads), 200):
+                    for total, m in zip(totals, METRICS):
+                        total.update(api.totals(universe, m, "AdId", ads[i:i + 200], start, iso(now())))
+            return [(c, self.ads[c["id"]][a], *(t.get(a, 0) for t in totals)) for c in started for a in self.ads[c["id"]]]
 
     def best(self, api, universe, found):
         """The strongest thumbnail so far in each campaign that has several: {campaign id: {...}}."""
@@ -230,18 +253,13 @@ class Stats:
             old = self.tops.get(str(universe))
             if not several or old and time.monotonic() - old["at"] < self.FRESH and set(several) <= old["ids"]:
                 return old["data"] if old else {}
-            for cid, count in several.items():
-                if len(self.ads.get(cid, {})) < count:
-                    self.ads.pop(cid, None)  # thumbnails were added since we last looked
-            self.find_ads(api, several)
+            self.find_ads(api, several, several)
             ads = [a for cid in several for a in self.ads[cid]]
             if not ads:
                 return {}
             start = max(iso(now() - PERIODS["all"]), min(began(c) for c in found if c["id"] in several))
             imp, clicks = (api.totals(universe, m, "AdId", ads, start, iso(now())) for m in METRICS[:2])
-            if time.monotonic() - self.names["at"] > 600 or not self.names["at"]:
-                self.names = {"at": time.monotonic(),
-                              "data": {str(x["assetId"]): x.get("assetName") for x in api.library()}}
+            self.find_names(api)
             out = {}
             for cid in several:
                 # Rank by the low end of the likely range, so two lucky clicks can't win.
@@ -259,11 +277,11 @@ def began(c):
     return (c.get("schedule") or {}).get("startTime") or c.get("createTime") or iso(now())
 
 
-def listed(api, universe):
+def listed(api, universe, limit=MAX_OFF):
     everything = api.campaigns()
     found = [c for c in everything if str(c.get("targetUniverseId")) == str(universe)]
     off = sorted((c for c in found if not is_live(c)), key=lambda c: c.get("createTime") or "", reverse=True)
-    return everything, off, [c for c in found if is_live(c)] + off[:MAX_OFF]
+    return everything, off, [c for c in found if is_live(c)] + off[:limit]
 
 
 def best(store, stats, universe):
