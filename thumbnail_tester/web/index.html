@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="token" content="%TOKEN%">
+<title>Thumbnail Tester</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Thumbnail Tester</h1>
+  <nav aria-label="Main">
+    <button data-tab="launch">Launch</button><button data-tab="results">Results</button><button data-tab="setup">Setup</button>
+  </nav>
+  <label class="game">Game <select id="game"></select></label>
+</header>
+<main>
+  <p id="msg" role="status" hidden></p>
+
+  <section id="launch" hidden>
+    <div class="head"><div><h2>Launch thumbnails</h2><p>Launch many campaigns at once, with one thumbnail in each. Every thumbnail gets the same budget.</p></div>
+      <button id="fromLib">Add from asset library</button></div>
+    <label id="drop" tabindex="0"><input id="file" type="file" accept="image/png,image/jpeg" multiple>
+      <strong>Drop thumbnails here, or click to choose</strong><span>PNG or JPG, under 20 MB each</span></label>
+    <ul id="thumbs"></ul>
+    <div id="bar" class="dock" hidden>
+      <label>Daily budget per campaign <input id="budget" type="number" min="0.01" step="any"> ad credits</label>
+      <p id="sum"></p>
+      <button id="review" class="primary">Review launch</button>
+    </div>
+  </section>
+
+  <section id="results" hidden>
+    <div class="head"><div><h2>Results</h2><p id="summary"></p></div>
+      <div class="row tools">
+        <fieldset id="period"><legend class="vh">Time range</legend>
+          <label><input type="radio" name="period" value="all" checked><span>All time</span></label><label><input type="radio" name="period" value="7d"><span>7 days</span></label><label><input type="radio" name="period" value="24h"><span>24 hours</span></label></fieldset>
+        <label class="check"><input id="showAll" type="checkbox" checked> Show turned off</label><button id="refresh">Refresh</button></div></div>
+    <table><thead><tr><th class="c"><input id="all" type="checkbox" aria-label="Select all active"></th><th>Campaign</th><th class="n">CTR</th><th class="chart"><span class="vh">Likely range</span><span id="axis" aria-hidden="true"></span></th><th class="n">Impressions</th><th class="n">Clicks</th><th class="n">Spent</th><th class="n"><span class="vh">On or off</span></th></tr></thead><tbody id="rows"></tbody></table>
+    <p id="empty" hidden></p><p id="more" class="sub" hidden></p>
+    <p id="legend" class="sub">The bar shows where each CTR most likely sits. If two bars overlap, it's too close to call.</p>
+    <div id="picked" class="dock" hidden><p id="count"></p><button id="stop" class="danger">Turn off</button></div>
+  </section>
+
+  <section id="setup" hidden>
+    <div class="two"><div>
+    <h2>Setup</h2>
+    <ol class="steps">
+      <li><h3>Create a Roblox API key</h3>
+        <p>Open <a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener noreferrer">API Keys in Creator Hub</a> on your own account, not a group, and create a key with these permissions:</p>
+        <ul class="perms"><li><code>ad.campaign</code> read and write</li><li><code>asset</code> read and write</li><li><code>universe.analytics</code> read, with your game added. Results need this one.</li></ul></li>
+      <li><h3>Connect your account</h3>
+        <form id="account">
+          <label>API key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>Roblox username <input id="username" autocomplete="off" spellcheck="false"></label>
+          <div class="row"><button class="primary">Save account</button><button type="button" id="forget" hidden>Delete saved key</button></div>
+          <p class="hint">The key is saved in your home folder on this computer and only sent to Roblox.</p>
+        </form></li>
+      <li><h3>Add your game</h3>
+        <ul id="games"></ul>
+        <form id="addGame"><label>Game name <input id="gname" maxlength="80"></label><label>Game link or universe ID <input id="glink" placeholder="https://www.roblox.com/games/..."></label><div class="row"><button>Add game</button></div></form></li>
+      <li><h3>Check the connection</h3><p>This reads your ad settings. It doesn't create or change anything.</p><button id="check">Check connection</button></li>
+    </ol>
+    </div><div>
+    <h2>Options</h2>
+    <form id="options">
+      <label>Show "too early" below this many impressions <input id="minimp" type="number" min="1"><span class="hint">This only affects the Results page. It marks thumbnails without enough data and lists them last. It never changes your ads or spending. 5,000 is a good default.</span></label>
+      <label>Campaign name <input id="fmt"><span class="hint">You can use {game}, {thumb}, {budget} and {date}.</span></label>
+      <div class="row"><button class="primary">Save options</button></div>
+    </form>
+    <h2 class="gap">Your data</h2>
+    <p>Your API key, settings, thumbnail copies and launch history are in this folder on your computer:</p>
+    <p><code id="dataDir"></code></p>
+    <p class="hint">This page is served by the app on your own computer. It isn't on the internet.</p>
+    </div></div>
+  </section>
+</main>
+<footer>Version %VERSION%. Unofficial, not affiliated with Roblox.</footer>
+
+<dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle"></h2><div id="cbody"></div><div class="row end"><button id="cno">Cancel</button><button id="cyes" class="primary"></button></div></dialog>
+<dialog id="lib" aria-labelledby="ltitle"><h2 id="ltitle">Asset library</h2><input id="lfind" type="search" placeholder="Find by name" aria-label="Find by name"><ul id="llist" class="grid"></ul><div class="row end"><button id="lno">Cancel</button><button id="lyes" class="primary">Add selected</button></div></dialog>
+<script src="/app.js"></script>
+</body></html>

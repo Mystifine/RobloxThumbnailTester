@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roblox-thumbnail-tester"
+dynamic = ["version"]
+description = "Launch many Roblox ad campaigns at once, with one thumbnail and an equal budget in each."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+thumbnail-tester = "thumbnail_tester.server:main"
+
+[tool.setuptools]
+packages = ["thumbnail_tester"]
+
+[tool.setuptools.package-data]
+thumbnail_tester = ["web/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "thumbnail_tester.__version__" }

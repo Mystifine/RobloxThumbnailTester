@@ -1,0 +1,24 @@
+name: Release
+# Push a tag such as v0.1.0 to build the Windows app and attach it to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest
+      - run: pip install pyinstaller
+      - run: pyinstaller --noconfirm --onefile --name ThumbnailTester --add-data "thumbnail_tester/web;thumbnail_tester/web" thumbnail_tester/__main__.py
+      - run: dist/ThumbnailTester.exe --version
+      - run: choco install innosetup -y --no-progress
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$($env:GITHUB_REF_NAME.TrimStart(''v''))" installer\setup.iss'
+      - run: gh release create ${{ github.ref_name }} dist/ThumbnailTesterSetup.exe --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
