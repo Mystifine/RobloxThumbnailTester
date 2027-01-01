@@ -59,7 +59,8 @@ campaign                    Name of the ad campaign. "ADC" in a name means ad cr
 campaign_status             running, off (can be turned back on) or ended, at the time of this export.
 started_utc                 Scheduled start. Roblox doesn't give the date a campaign was turned off, so don't work out
                             daily spend or speed from it.
-budget_ad_credits           Budget of the whole campaign. budget_type says if it is per day or for its lifetime.
+budget_ad_credits           Budget of the whole campaign, shared by every thumbnail in it.
+budget_type                 "per day" or "lifetime".
 thumbnails_in_campaign      How many thumbnails shared that budget.
 campaign_id                 Roblox's ID for the campaign.
 
