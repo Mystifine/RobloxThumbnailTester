@@ -158,6 +158,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual([r["enough"] for r in rows], [True, True, True, True, False])
         self.assertEqual((rows[2]["made_here"], rows[2]["thumb_count"], d["off_count"]), (False, 2, 1))
         self.assertLess(rows[0]["range"][0], rows[0]["ctr"])
+        self.assertAlmostEqual(rows[0]["cpc"], rows[0]["spend"] / rows[0]["clicks"])
         everything = d["rows"]
         self.assertEqual([r["status"] for r in everything if r["thumb"] == "Paused"], ["Off"])
         self.assertEqual(everything[-1]["thumb"], "Paused")
@@ -276,6 +277,12 @@ class AppTest(unittest.TestCase):
         low, high = campaigns.ctr_range(0, 117)
         self.assertAlmostEqual(low, 0, places=6)
         self.assertTrue(.02 < high < .04)
+
+    def test_zero_clicks_has_no_cost_per_click(self):
+        self.many(1)
+        with mock.patch("tests.fake_roblox.STATS", [(900, 0)] * 4):
+            row = self.ok("results", {"universe": "123"})["rows"][0]
+        self.assertEqual((row["clicks"], row["cpc"]), (0, None))
 
     def test_only_images_accepted(self):
         self.assertEqual(self.post("image", raw=b"<svg>")[0], 400)

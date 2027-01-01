@@ -136,16 +136,42 @@ $('export').onclick = e => run(e.target, async () => {
 let shown = [];
 const svg = (tag, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 // Every row uses the same scale, so the bars can be compared straight down the page.
-function range(r, top) {
-  const x = v => v / top * 100 + '%', s = svg('svg', {class: 'track', role: 'img', 'aria-label': `Likely between ${pct(r.range[0])} and ${pct(r.range[1])}`});
-  s.append(svg('line', {x1: 0, x2: '100%', y1: 8, y2: 8}), svg('rect', {x: x(r.range[0]), width: x(r.range[1] - r.range[0]), y: 3, height: 10, rx: 5}), svg('circle', {cx: x(r.ctr), cy: 8, r: 5}));
+// The percents sit outside the ends, in side margins kept free for them, so they can't overlap however narrow or wide the bar is.
+function range(r, [from, to]) {
+  const x = v => (v - from) / (to - from) * 100 + '%', [low, high] = r.range;
+  const s = svg('svg', {class: 'track', role: 'img', 'aria-label': `Likely between ${pct(low)} and ${pct(high)}${r.enough ? '' : '. Too early'}`});
+  const text = (words, a) => { const t = svg('text', a); t.textContent = words; return t; };
+  s.append(svg('rect', {x: x(low), width: (high - low) / (to - from) * 100 + '%', y: 3, height: 10}));
+  for (const [v, side, anchor] of [[low, -10, 'end'], [high, 10, 'start']]) {
+    s.append(svg('line', {x1: x(v), x2: x(v), y1: 0, y2: 16}), text(pct(v), {x: x(v), dx: side, y: 12.5, 'text-anchor': anchor}));
+  }
+  if (!r.enough) s.append(text('Too early', {x: x((low + high) / 2), y: 33, 'text-anchor': 'middle'}));
+  s.append(svg('circle', {cx: x(r.ctr), cy: 8, r: 5}));
   return s;
 }
 function scale(rows) {
-  const max = Math.max(.002, ...rows.filter(r => r.range).map(r => r.range[1])), step = [.0005, .001, .0025, .005, .01, .02, .05, .1, .25].find(x => max / x <= 4) || .5, top = Math.ceil(max / step) * step;
-  $('axis').replaceChildren(...Array.from({length: Math.round(top / step) + 1}, (_, i) => { const e = el('span', {textContent: +(i * step * 100).toFixed(2) + '%'}); e.style.left = i * step / top * 100 + '%'; return e; }));
-  return top;
+  const ranges = rows.filter(r => r.range).map(r => r.range);
+  return [Math.min(...ranges.map(r => r[0])), Math.max(...ranges.map(r => r[1]))];
 }
+// Pressing a header sorts highest first, then lowest first, then goes back to the normal order. Names start at A instead.
+// Rows without a number always go last.
+let sortBy = null, sortDir = null;
+const headers = [...document.querySelectorAll('th[data-sort]')];
+function sorted(rows) {
+  if (!sortBy) return rows;
+  const way = sortDir === 'ascending' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = a[sortBy], y = b[sortBy];
+    if (x == null || y == null) return (x == null) - (y == null);
+    return way * (sortBy === 'thumb' ? x.localeCompare(y, undefined, {numeric: true}) : x - y);
+  });
+}
+for (const h of headers) h.firstChild.onclick = () => {
+  const key = h.dataset.sort, order = key === 'thumb' ? ['ascending', 'descending'] : ['descending', 'ascending'];
+  sortDir = sortBy === key ? order[order.indexOf(sortDir) + 1] : order[0]; sortBy = sortDir ? key : null;
+  for (const x of headers) x === h && sortDir ? x.setAttribute('aria-sort', sortDir) : x.removeAttribute('aria-sort');
+  drawResults();
+};
 let latest = null, load = 0, tops = {};
 const period = () => document.querySelector('[name=period]:checked').value, PERIOD = {all: 'so far', '7d': 'in the last 7 days', '24h': 'in the last 24 hours'};
 // The campaign list is quick, so it shows first and the stats fill in after. Only the newest load may draw.
@@ -171,7 +197,7 @@ async function loadResults(force) {
 }
 function drawResults() {
   if (!latest) return;
-  const d = latest, all = $('showAll').checked, rows = d.rows.filter(r => all || r.live), on = new Set(boxes().filter(b => b.checked).map(b => b.value));
+  const d = latest, all = $('showAll').checked, rows = sorted(d.rows.filter(r => all || r.live)), on = new Set(boxes().filter(b => b.checked).map(b => b.value));
   const top = scale(rows), live = d.rows.filter(r => r.live), daily = live.reduce((a, r) => a + (r.budget_type === 'DAILY' ? r.budget : 0), 0), spent = d.rows.reduce((a, r) => a + (r.spend || 0), 0);
   const number = (label, text) => { const e = el('td', {className: 'n num', textContent: text ?? '–'}); e.dataset.label = label; return e; };
   $('summary').textContent = d.rows.length ? `${live.length ? plural(live.length, 'active campaign') : 'No active campaigns'}${daily ? `, up to ${plural(+daily.toFixed(2), 'ad credit')} a day` : ''}. ${d.waiting ? '' : `${spent.toFixed(2)} spent ${PERIOD[period()]}.`}` : '';
@@ -183,8 +209,8 @@ function drawResults() {
         el('div', {}, el('strong', {textContent: r.thumb}), el('div', {className: 'sub'}, el('span', {className: 'dot'}), `${r.status}${r.thumb_count > 1 ? `, ${r.thumb_count} thumbnails combined` : ''}`),
           best ? el('div', {className: 'sub', textContent: `Best so far: ${best.name}, ${pct(best.ctr)}${best.impressions < S.min_impressions ? ' (too early)' : ''}`}) : ''))),
       el('td', {className: 'n ctr', textContent: r.ctr == null ? '–' : pct(r.ctr)}),
-      el('td', {className: 'chart'}, ...(r.range ? [range(r, top), r.enough ? '' : el('span', {className: 'sub', textContent: 'Too early'})] : [el('span', {className: 'sub', textContent: d.waiting ? 'Loading stats' : period() === 'all' ? 'No data yet' : 'No ads shown in this time'})])),
-      number('Impressions', r.impressions?.toLocaleString()), number('Clicks', r.clicks?.toLocaleString()), number('Spent', r.spend?.toFixed(2)),
+      el('td', {className: 'chart'}, ...(r.range ? [range(r, top)] : [el('span', {className: 'sub', textContent: d.waiting ? 'Loading stats' : period() === 'all' ? 'No data yet' : 'No ads shown in this time'})])),
+      number('Impressions', r.impressions?.toLocaleString()), number('Clicks', r.clicks?.toLocaleString()), number('Spent', r.spend?.toFixed(2)), number('Cost per click', r.cpc?.toFixed(3)),
       el('td', {className: 'n'}, r.live || r.can_turn_on ? toggle(r) : ''));
   }));
   $('empty').hidden = rows.length > 0; $('legend').hidden = !rows.length;

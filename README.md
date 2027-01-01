@@ -13,6 +13,7 @@ It runs on your own computer and opens in your browser.
 - Uploads your thumbnails, or reuses ones in your Ads Manager asset library
 - Creates one Plays campaign per thumbnail: all players, paid with ad credit, auto-reload off, starting at the next half hour
 - Shows each thumbnail's CTR with its likely range, so you can tell a real winner from a lucky start
+- Sorts the results by any column. Press a header for highest first, again for lowest first, and once more for the normal order
 - Shows the strongest thumbnail so far in campaigns that have several
 - Exports every thumbnail with its numbers as one zip, ready to share or hand to an AI
 - Lists every campaign for your game, including ones made in Ads Manager, and turns them on or off

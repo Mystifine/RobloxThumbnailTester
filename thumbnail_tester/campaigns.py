@@ -311,7 +311,7 @@ def results(store, stats, universe, with_stats=True, force=False, period="all"):
                 "made_here": bool(here), "asset": str((c.get("creativeAssetIds") or [""])[0]), "thumb_count": len(c.get("creativeAssetIds") or []),
                 "status": label, "live": is_live(c), "can_turn_on": can_turn_on(c),
                 "budget": usd((c.get("budget") or {}).get("amountMicros")), "budget_type": (c.get("budget") or {}).get("type"),
-                "impressions": imp, "clicks": clicks, "spend": spend, "ctr": clicks / imp if imp else None,
+                "impressions": imp, "clicks": clicks, "spend": spend, "ctr": clicks / imp if imp else None, "cpc": spend / clicks if clicks else None,
                 "range": ctr_range(clicks, imp) if imp else None, "enough": bool(imp and imp >= s["min_impressions"])}
 
     rows = sorted(map(row, shown), key=lambda r: (r["live"], r["enough"], r["ctr"] or 0), reverse=True)
